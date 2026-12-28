@@ -36,6 +36,43 @@ MEDIA_PLAYPAUSE = "playerctl play-pause"
 MEDIA_PREV      = "playerctl previous"
 
 --
+-- :helpers
+-- Inlined desktop helpers. These used to be standalone scripts in
+-- ~/.local/bin (e_rofi_emoji, e_hyprpicker, e_rofi_screenshot), but they
+-- are hyprland-specific, so they live here instead. Each is wrapped in
+-- `sh -c` (same pattern as the qs startup below) so pipes and expansions
+-- work regardless of how exec_cmd spawns it. Inner scripts must not
+-- contain single quotes.
+--
+CLIPBOARD = [[if command -v wl-copy >/dev/null 2>&1; then wl-copy; elif command -v xclip >/dev/null 2>&1; then xclip -selection clipboard; elif command -v xsel >/dev/null 2>&1; then xsel --clipboard --input; elif command -v pbcopy >/dev/null 2>&1; then pbcopy; else echo "no clipboard tool (wl-copy/xclip/xsel/pbcopy) installed" >&2; exit 1; fi]]
+
+local function sh(cmd)
+  return "sh -c '" .. cmd .. "'"
+end
+
+-- Emoji list: cached at $XDG_DATA_HOME/.emoji, downloaded from unicode.org on
+-- demand. (Formerly ~/.local/bin/e_emoji_create — hyprland-coupled, so it
+-- lives here.) Patterns avoid single quotes so the sh -c wrapper stays safe:
+-- grep uses . to match the HTML attribute quotes, sed strips whole <td...>
+-- tags. The picker regenerates the list automatically if it is missing.
+EMOJI_LIST = [[${XDG_DATA_HOME:-$HOME/.local/share}/.emoji]]
+
+local emoji_create_body = [[command -v curl >/dev/null 2>&1 || { echo "curl not installed" >&2; exit 1; }; out="]] .. EMOJI_LIST .. [["; curl -L --http1.0 -o /tmp/emojilist "https://unicode.org/emoji/charts/full-emoji-list.html" || { echo "emoji list download failed" >&2; exit 1; }; sed "s/<td/\n<td/g" /tmp/emojilist | grep -E "class=.chars.|class=.name." | sed "s/<td[^>]*>//g" | sed "s/<\/td>//g" | sed "$!N;s/\n/\|/" > "$out"; command -v notify-send >/dev/null 2>&1 && notify-send "Downloaded emoji list"]]
+
+-- Manual (re)generation of the emoji list, e.g. to refresh it
+EMOJI_CREATE = sh(emoji_create_body)
+
+-- Emoji picker: downloads the list automatically if missing, then copies the
+-- rofi-selected emoji to the clipboard
+EMOJI_PICKER = sh([[command -v rofi >/dev/null 2>&1 || { echo "rofi not installed" >&2; exit 1; }; out="]] .. EMOJI_LIST .. [["; if [ ! -f "$out" ]; then echo "No emoji list yet - downloading..." >&2; ]] .. emoji_create_body .. [[; fi; cat "$out" | rofi -dmenu -p "Emoji Picker" | awk -F"|" "{print \$1}" | tr -d "\n" | ]] .. CLIPBOARD)
+
+-- Color picker: pick a color, copy it to the clipboard, notify
+HYPRPICKER = sh([[command -v hyprpicker >/dev/null 2>&1 || { echo "hyprpicker not installed" >&2; exit 1; }; color="$(hyprpicker)" || exit 1; if printf "%s" "$color" | ]] .. CLIPBOARD .. [[; then command -v notify-send >/dev/null 2>&1 && notify-send "Copied $color to clipboard"; fi]])
+
+-- Screenshot menu: region / window / full screen via hyprshot
+SCREENSHOT = sh([[command -v rofi >/dev/null 2>&1 || { echo "rofi not installed" >&2; exit 1; }; command -v hyprshot >/dev/null 2>&1 || { echo "hyprshot not installed" >&2; exit 1; }; out="${SCREENSHOTS:-$HOME/Pictures/screenshots}"; mkdir -p "$out"; choice="$(printf "a selected area\npick window\nfull screen" | rofi -dmenu -p "Screenshot")"; case "$choice" in "a selected area") hyprshot --output-folder "$out" --mode region ;; "pick window") hyprshot --output-folder "$out" --mode window ;; "full screen") hyprshot --output-folder "$out" --mode output ;; *) echo "Unknown option: $choice" >&2 ;; esac]])
+
+--
 -- :config
 --
 hl.on("hyprland.start", function()
@@ -70,7 +107,7 @@ hl.config({
   },
   decoration = {
     rounding = 0,
-    rounding_power = 0,
+    rounding_power = 1.0,
     active_opacity = 1.0,
     inactive_opacity = 1.0,
 
@@ -173,7 +210,7 @@ hl.bind(MOD .. " + SHIFT + B",     hl.dsp.exec_cmd(BAR .. "toggle battery"))
 hl.bind(MOD .. " + SHIFT + C",     hl.dsp.exec_cmd(BAR .. "toggle calendar"))
 hl.bind(MOD .. " + SHIFT + D",     hl.dsp.exec_cmd("rofi -show ssh"))
 hl.bind(MOD .. " + SHIFT + EQUAL", hl.dsp.exec_cmd(MIC_VOLUME_UP), { locked = true, repeating = true })
-hl.bind(MOD .. " + SHIFT + GRAVE", hl.dsp.exec_cmd("e_rofi_emoji"))
+hl.bind(MOD .. " + SHIFT + GRAVE", hl.dsp.exec_cmd(EMOJI_PICKER))
 hl.bind(MOD .. " + SHIFT + H",     hl.dsp.window.move({ direction = "left" }))
 hl.bind(MOD .. " + SHIFT + J",     hl.dsp.window.move({ direction = "down" }))
 hl.bind(MOD .. " + SHIFT + K",     hl.dsp.window.move({ direction = "up" }))
@@ -192,7 +229,7 @@ hl.bind(MOD .. " + SHIFT + W",     hl.dsp.exec_cmd(BAR .. "toggle network"))
 hl.bind(MOD .. " + SHIFT + X",     hl.dsp.exec_cmd(BAR .. "toggle power"))
 hl.bind(MOD .. " + SHIFT + Z",     hl.dsp.exec_cmd(DND), { locked = true })               
 
-hl.bind(MOD .. " + CTRL + SHIFT + P",     hl.dsp.exec_cmd("e_hyprpicker"))
+hl.bind(MOD .. " + CTRL + SHIFT + P",     hl.dsp.exec_cmd(HYPRPICKER))
 
 hl.bind(MOD .. " + CTRL + ALT + H", hl.dsp.window.resize({ x = 10,  y = 0,   relative = true }), { repeating = true })
 hl.bind(MOD .. " + CTRL + ALT + J", hl.dsp.window.resize({ x = 0,   y = -10, relative = true }), { repeating = true })
@@ -206,7 +243,7 @@ hl.bind(MOD .. " + mouse:273",  hl.dsp.window.resize(), { mouse = true })
 
 hl.bind("CTRL + SHIFT + 3", hl.dsp.exec_cmd("hyprshot --output-folder $SCREENSHOTS --mode output --mode active"))
 hl.bind("CTRL + SHIFT + 4", hl.dsp.exec_cmd("hyprshot --output-folder $SCREENSHOTS --mode region"))
-hl.bind("CTRL + SHIFT + 5", hl.dsp.exec_cmd("e_rofi_screenshot"))
+hl.bind("CTRL + SHIFT + 5", hl.dsp.exec_cmd(SCREENSHOT))
 
 hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd(VOLUME_DOWN),         { locked = true, repeating = true })
 hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd(MIC_MUTE),            { locked = true, repeating = true })

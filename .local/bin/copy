@@ -1,9 +1,0 @@
-#!/bin/sh
-  
-if e_installed wl-copy &> /dev/null; then
-  wl-copy $@ < /dev/stdin
-  exit 0
-fi
-
-echo "wl-copy not installed"
-exit 1
