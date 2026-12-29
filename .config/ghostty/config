@@ -47,20 +47,3 @@ keybind = super+y=text:\x19
 keybind = super+z=text:\x1A
 keybind = super+digit_6=text:\x1E
 
-#keybind = super+a>c=new_tab
-#keybind = super+a>1=goto_tab:1
-#keybind = super+a>2=goto_tab:2
-#keybind = super+a>3=goto_tab:3
-#keybind = super+a>4=goto_tab:4
-#keybind = super+a>5=goto_tab:5
-#keybind = super+a>6=goto_tab:6
-#keybind = super+a>7=goto_tab:7
-#keybind = super+a>8=goto_tab:8
-#keybind = super+a>9=goto_tab:9
-#keybind = super+a>\=new_split:right
-#keybind = super+a>shift+\=new_split:right
-#keybind = super+a>-=new_split:down
-#keybind = super+a>h=goto_split:left
-#keybind = super+a>j=goto_split:bottom
-#keybind = super+a>k=goto_split:top
-#keybind = super+a>l=goto_split:right
