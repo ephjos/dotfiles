@@ -2,6 +2,9 @@
 # source from .bashrc (or run: bash ephjos.rc)
 # auto-installs missing fzf/fnm/sdkman; set EPHJOS_RC_INSTALL=0 to skip
 
+# local arguments
+[[ -f "$HOME/.arg" ]] && source "$HOME/.arg"
+
 [[ -n "${EPHJOS_RC_LOADED:-}" ]] && return 0
 EPHJOS_RC_LOADED=1
 
