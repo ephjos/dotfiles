@@ -3,3 +3,5 @@
 # Please adapt and uncomment the following lines:
         name = ephjos
         email = 35752047+ephjos@users.noreply.github.com
+[pull]
+	rebase = true
